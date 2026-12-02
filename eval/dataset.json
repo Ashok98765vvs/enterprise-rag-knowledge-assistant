@@ -1,0 +1,5 @@
+[
+  {"question": "How many days do customers have to request a refund?", "expected_source": "refund_policy.md"},
+  {"question": "How many vacation days do employees get per year?", "expected_source": "hr_handbook.md"},
+  {"question": "How often must passwords be rotated?", "expected_source": "security_policy.md"}
+]
