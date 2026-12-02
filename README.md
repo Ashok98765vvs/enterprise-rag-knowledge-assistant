@@ -1,63 +1,45 @@
 # Enterprise RAG Knowledge Assistant
 
-Production-style Retrieval-Augmented Generation service built with **FastAPI + LangChain + Chroma**.
+Ask questions about your documents and get answers with sources.
+Built with FastAPI + LangChain + Chroma.
 
-## Features
-- **Document ingestion**: PDF / DOCX / TXT / MD upload, chunking, metadata (source, page, allowed roles)
-- **Retrieval**: vector search (Chroma) with role-based metadata filtering
-- **Citations**: every answer returns source file, page and snippet
-- **Access control**: JWT auth, roles (`admin`, `analyst`, `viewer`); docs tagged with allowed roles; filter applied at query time
-- **Evaluation**: retrieval hit-rate / MRR and answer groundedness, run via `python -m app.evaluation.run_eval`
-- **Monitoring**: Prometheus metrics at `/metrics`, structured JSON logs, per-request latency
-- **Deployment**: Docker, docker-compose, AWS ECS/App Runner and Azure Container Apps notes
+## What is RAG? (in plain words)
+RAG = Retrieval-Augmented Generation.
+1. You upload documents.
+2. When you ask a question, the app finds the most relevant parts.
+3. It answers using only those parts and tells you where they came from.
 
-## Architecture
-```
-Client -> FastAPI (JWT/RBAC) -> Ingest pipeline -> Chroma
-                             -> Retriever (role filter) -> LLM (LangChain) -> answer + citations
-                             -> /metrics (Prometheus) + JSON logs
-```
+## What it can do
+- Upload PDF, DOCX, TXT, MD files
+- Search by meaning (vector search)
+- Show citations: file, page, snippet
+- Login with roles: admin, analyst, viewer (users only see allowed docs)
+- Measure answer quality (hit-rate, MRR, groundedness)
+- Metrics at /metrics and JSON logs
+- Docker + AWS/Azure deployment notes
 
-## Quick start
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env        # set OPENAI_API_KEY (or leave empty for offline fake embeddings/LLM)
-uvicorn app.main:app --reload
-```
-Open http://localhost:8000/docs
+## How it works
+Client -> FastAPI (login + roles) -> Ingest -> Chroma -> Retriever (role filter) -> LLM -> Answer + citations
 
-With no API key the app uses a deterministic fake embedding + extractive answerer, so tests and demos run offline.
+## Run it in 4 steps
+1. python -m venv .venv && source .venv/bin/activate
+2. pip install -r requirements.txt
+3. cp .env.example .env   (add OPENAI_API_KEY, or leave empty for offline demo mode)
+4. uvicorn app.main:app --reload
 
-## API
-| Method | Path | Description |
-|---|---|---|
-| POST | /auth/token | Get JWT (demo users in `app/security.py`) |
-| POST | /ingest | Upload document (admin/analyst), form field `roles` |
-| POST | /query | Ask a question, returns answer + citations |
-| GET | /health | Liveness |
-| GET | /metrics | Prometheus metrics |
+Then open http://localhost:8000/docs
 
-## Example
-```bash
-TOKEN=$(curl -s -X POST localhost:8000/auth/token -d 'username=admin&password=admin123' | jq -r .access_token)
-curl -H "Authorization: Bearer $TOKEN" -F file=@docs/sample.md -F roles=admin,analyst,viewer localhost:8000/ingest
-curl -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"question":"What is the refund policy?"}' localhost:8000/query
-```
+## Try it
+1. Get a token: POST /auth/token (username: admin, password: admin123)
+2. Upload a file: POST /ingest
+3. Ask: POST /query  {"question": "What is the refund policy?"}
 
-## Evaluation
-```bash
-python -m app.evaluation.run_eval
-```
-Reports hit-rate@k, MRR and groundedness over `eval/dataset.json`.
+## Test and evaluate
+- pytest -q
+- python -m app.evaluation.run_eval
 
 ## Deploy
-- **AWS**: push image to ECR, run on ECS Fargate / App Runner, secrets in Secrets Manager, logs to CloudWatch.
-- **Azure**: push to ACR, deploy to Azure Container Apps, secrets in Key Vault, logs to Log Analytics.
+- AWS: ECR -> ECS Fargate / App Runner
+- Azure: ACR -> Container Apps
 
-## Tests
-```bash
-pytest -q
-```
-
-> Demo credentials are for local use only. Replace `JWT_SECRET` and the user store before any real deployment.
+> Demo credentials are for local use only. Change JWT_SECRET before real use.
