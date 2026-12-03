@@ -1,6 +1,9 @@
 # Enterprise RAG Knowledge Assistant
 
-Ask questions about your documents and get answers with sources.
+![Python](https://img.shields.io/badge/python-3.11-blue) ![FastAPI](https://img.shields.io/badge/FastAPI-009688) ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
+
+> Ask questions about your company documents and get answers with citations (file, page, snippet) - with role-based access control.
+
 Built with FastAPI + LangChain + Chroma.
 
 ## What is RAG? (in plain words)
@@ -18,8 +21,21 @@ RAG = Retrieval-Augmented Generation.
 - Metrics at /metrics and JSON logs
 - Docker + AWS/Azure deployment notes
 
-## How it works
-Client -> FastAPI (login + roles) -> Ingest -> Chroma -> Retriever (role filter) -> LLM -> Answer + citations
+## Architecture
+
+```mermaid
+flowchart LR
+  C[Client] --> A[FastAPI + JWT auth]
+  A --> I[Ingest: parse + chunk + embed]
+  I --> V[(Chroma vector store)]
+  A --> R[Retriever with role filter]
+  V --> R
+  R --> L[LLM]
+  L --> O[Answer + citations]
+  A --> M[/metrics + JSON logs/]
+```
+
+More detail: [docs/architecture.md](docs/architecture.md)
 
 ## Run it in 4 steps
 1. python -m venv .venv && source .venv/bin/activate
@@ -38,8 +54,29 @@ Then open http://localhost:8000/docs
 - pytest -q
 - python -m app.evaluation.run_eval
 
+## Results
+Run the eval script and fill in your numbers.
+
+| Metric | Baseline | After improvements |
+|---|---|---|
+| Hit-rate@k | TBD | TBD |
+| MRR | TBD | TBD |
+| Groundedness | TBD | TBD |
+
 ## Deploy
 - AWS: ECR -> ECS Fargate / App Runner
 - Azure: ACR -> Container Apps
 
-> Demo credentials are for local use only. Change JWT_SECRET before real use.
+## Security notes
+- Demo credentials are for local use only.
+- Change JWT_SECRET before real use.
+- Never commit .env; use .env.example as a template.
+- Retrieval is filtered by user role, so users only see documents they are allowed to access.
+
+## Roadmap
+- [ ] Hybrid search (BM25 + vectors) with reranking
+- [ ] Azure Blob Storage + Azure OpenAI integration
+- [ ] Streaming responses and a simple chat UI
+- [ ] MCP server exposing retrieval as a tool
+- [ ] Grafana dashboard for /metrics
+- [ ] Incremental ingestion and file dedup
