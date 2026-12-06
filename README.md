@@ -1,82 +1,106 @@
 # Enterprise RAG Knowledge Assistant
 
-![Python](https://img.shields.io/badge/python-3.11-blue) ![FastAPI](https://img.shields.io/badge/FastAPI-009688) ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue) ![License](https://img.shields.io/badge/license-MIT-green) ![Status](https://img.shields.io/badge/status-portfolio%20project-orange) ![FastAPI](https://img.shields.io/badge/FastAPI-009688)
 
-> Ask questions about your company documents and get answers with citations (file, page, snippet) - with role-based access control.
+> Ask questions about your company documents and get answers with citations, while role-based access keeps restricted documents out of reach.
 
-Built with FastAPI + LangChain + Chroma.
-
-## What is RAG? (in plain words)
-RAG = Retrieval-Augmented Generation.
-1. You upload documents.
-2. When you ask a question, the app finds the most relevant parts.
-3. It answers using only those parts and tells you where they came from.
-
-## What it can do
-- Upload PDF, DOCX, TXT, MD files
-- Search by meaning (vector search)
-- Show citations: file, page, snippet
-- Login with roles: admin, analyst, viewer (users only see allowed docs)
-- Measure answer quality (hit-rate, MRR, groundedness)
-- Metrics at /metrics and JSON logs
-- Docker + AWS/Azure deployment notes
+## Problem and solution
+Company knowledge sits in PDFs and handbooks that people cannot search well, and a plain chatbot can leak documents a user should not see. This service indexes your files, retrieves only the passages the caller's role is allowed to read, and answers from those passages with file, page and snippet citations.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  C[Client] --> A[FastAPI + JWT auth]
-  A --> I[Ingest: parse + chunk + embed]
-  I --> V[(Chroma vector store)]
-  A --> R[Retriever with role filter]
+  D[Documents: PDF, DOCX, TXT, MD] --> C[Chunking]
+  C --> E[Embeddings]
+  E --> V[(Chroma vector store)]
+  Q[User question + JWT role] --> R[Retriever with role filter]
   V --> R
-  R --> L[LLM]
-  L --> O[Answer + citations]
-  A --> M[/metrics + JSON logs/]
+  R --> L[LLM, or extractive offline mode]
+  L --> A[Answer + citations]
 ```
 
 More detail: [docs/architecture.md](docs/architecture.md)
 
-## Run it in 4 steps
-1. python -m venv .venv && source .venv/bin/activate
-2. pip install -r requirements.txt
-3. cp .env.example .env   (add OPENAI_API_KEY, or leave empty for offline demo mode)
-4. uvicorn app.main:app --reload
+## Tech stack
+| Layer | Technology |
+|---|---|
+| API | FastAPI 0.115, Uvicorn |
+| RAG | LangChain 0.3, langchain-text-splitters |
+| Vector store | ChromaDB 0.5.5 |
+| LLM and embeddings | OpenAI (gpt-4o-mini, optional); offline hashed embeddings when no key is set |
+| Auth | JWT (PyJWT) with admin, analyst and viewer roles |
+| Parsing | pypdf, python-docx |
+| Observability | prometheus-client metrics, JSON logs |
+| Quality | pytest, hit-rate, MRR and groundedness evaluation |
+| Delivery | Docker, docker-compose, GitHub Actions |
 
-Then open http://localhost:8000/docs
+## Features
+- Upload PDF, DOCX, TXT and MD files
+- Semantic search with citations (file, page, snippet, score)
+- Role-based retrieval: users only see documents tagged for their role
+- Offline demo mode that needs no API key (extractive answers, not LLM-generated)
+- Evaluation script for hit-rate, MRR and groundedness
+- Prometheus metrics and structured JSON logs
+- Container and AWS/Azure deployment notes
 
-## Try it
-1. Get a token: POST /auth/token (username: admin, password: admin123)
-2. Upload a file: POST /ingest
-3. Ask: POST /query  {"question": "What is the refund policy?"}
+## Demo
+Generate the screenshots and sample output from your own run (about 2 minutes):
 
-## Test and evaluate
-- pytest -q
-- python -m app.evaluation.run_eval
+```bash
+uvicorn app.main:app                       # terminal 1
+pip install matplotlib && python scripts/capture_demo.py   # terminal 2
+```
 
-## Results
-Run the eval script and fill in your numbers.
+This writes `docs/sample_output.txt`, `docs/images/01-run.png` (ingest) and `docs/images/02-query-result.png` (questions and cited answers). Then add them here:
 
-| Metric | Baseline | After improvements |
-|---|---|---|
-| Hit-rate@k | TBD | TBD |
-| MRR | TBD | TBD |
-| Groundedness | TBD | TBD |
+<!-- TODO after running: ![Ingest run](docs/images/01-run.png) ![Query result](docs/images/02-query-result.png) and paste one real Q&A block from docs/sample_output.txt -->
 
-## Deploy
-- AWS: ECR -> ECS Fargate / App Runner
-- Azure: ACR -> Container Apps
+## Quick start
+```bash
+git clone https://github.com/Ashok98765vvs/enterprise-rag-knowledge-assistant.git
+cd enterprise-rag-knowledge-assistant
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env      # add OPENAI_API_KEY, or leave empty for offline demo mode
+uvicorn app.main:app --reload
+```
+Open http://localhost:8000/docs. Demo logins (local use only): admin / admin123, analyst / analyst123, viewer / viewer123.
 
-## Security notes
-- Demo credentials are for local use only.
-- Change JWT_SECRET before real use.
-- Never commit .env; use .env.example as a template.
-- Retrieval is filtered by user role, so users only see documents they are allowed to access.
+Configuration (`.env`): `OPENAI_API_KEY` (optional), `JWT_SECRET`, `CHROMA_DIR`, `TOP_K`. Defaults for chunk size (800) and overlap (100) live in `app/config.py`.
+
+## Project structure
+```
+.
+├── app/
+│   ├── main.py          # FastAPI routes, auth, metrics middleware
+│   ├── rag.py           # retrieval with role filter, answer + citations
+│   ├── ingestion.py     # parsing and chunking
+│   ├── embeddings.py    # OpenAI or offline embeddings
+│   ├── vectorstore.py   # Chroma wrapper
+│   ├── security.py      # JWT and roles
+│   ├── metrics.py, logging_conf.py, config.py
+│   └── evaluation/      # hit-rate, MRR, groundedness
+├── eval/                # sample documents and question set
+├── scripts/capture_demo.py
+├── tests/test_api.py
+├── docs/
+├── Dockerfile, docker-compose.yml, requirements.txt
+└── .github/workflows/ci.yml
+```
+
+## Evaluation and results
+The repo ships 3 sample documents (`eval/docs`) and 3 labelled questions (`eval/dataset.json`). Run `python -m app.evaluation.run_eval` and `pytest -q`, then record the measured hit-rate, MRR, groundedness and latency here. No numbers are claimed until they come from a real run.
 
 ## Roadmap
 - [ ] Hybrid search (BM25 + vectors) with reranking
-- [ ] Azure Blob Storage + Azure OpenAI integration
+- [ ] Azure Blob Storage and Azure OpenAI integration
 - [ ] Streaming responses and a simple chat UI
 - [ ] MCP server exposing retrieval as a tool
-- [ ] Grafana dashboard for /metrics
-- [ ] Incremental ingestion and file dedup
+- [ ] Grafana dashboard for the metrics endpoint
+- [ ] Hashed passwords and an external identity provider
+
+## Author
+**Ashok** - Data and AI engineer | [GitHub](https://github.com/Ashok98765vvs) | [LinkedIn](https://www.linkedin.com/in/YOUR-HANDLE) (replace with your profile URL)
+
+License: MIT
